@@ -9,7 +9,7 @@ permissions:
 jobs:
   build:
     name: Build TrollStore TIPA
-    runs-on: macos-14
+    runs-on: macos-26
     timeout-minutes: 350
     steps:
       - name: Check out repository
@@ -25,14 +25,14 @@ jobs:
             rm gpt13-background-audio-source.zip
           fi
 
-      - name: Set up Xcode 15.4
+      - name: Set up Xcode 26.6
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: '15.4'
+          xcode-version: '26.6'
 
       - name: Install build dependencies
         run: |
-          brew install python@3.12 llvm node@22 ldid xcodegen
+          brew install python@3.12 lld cbindgen llvm node@22 ldid xcodegen
           echo "$(brew --prefix python@3.12)/libexec/bin" >> "$GITHUB_PATH"
 
       - name: Initialize submodules
