@@ -1,0 +1,82 @@
+name: Build GPT-13 Background Audio
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build TrollStore TIPA
+    runs-on: macos-14
+    timeout-minutes: 350
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: false
+
+      - name: Unpack source zip if present
+        run: |
+          if [ -f gpt13-background-audio-source.zip ]; then
+            unzip -oq gpt13-background-audio-source.zip
+            rm gpt13-background-audio-source.zip
+          fi
+
+      - name: Set up Xcode 15.4
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '15.4'
+
+      - name: Install build dependencies
+        run: |
+          brew install python@3.12 llvm node@22 ldid xcodegen
+          echo "$(brew --prefix python@3.12)/libexec/bin" >> "$GITHUB_PATH"
+
+      - name: Initialize submodules
+        run: |
+          git submodule sync --recursive
+          git submodule update --init --recursive support/idevice
+          git submodule update --init --depth 1 engine/firefox
+
+      - name: Update Gecko source
+        run: ./tools/development/update-gecko.sh
+
+      - name: Apply Gecko patches
+        run: ./tools/development/apply-patches.sh
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - name: Build Gecko
+        env:
+          MOZ_NOSPAM: "1"
+          REYNARD_BUILD_JOBS: "3"
+          REYNARD_CARGO_JOBS: "2"
+        run: |
+          export REYNARD_CLANG_ROOT="$(brew --prefix llvm)"
+          export REYNARD_NODE_ROOT="$(brew --prefix node@22)"
+          export REYNARD_CACHE_ROOT="$RUNNER_TEMP/reynard-cache"
+          ./tools/development/build-gecko.sh
+
+      - name: Build app archive
+        env:
+          REYNARD_CACHE_ROOT: ${{ runner.temp }}/reynard-cache
+        run: ./tools/release/build-reynardgpt.sh
+
+      - name: Create TrollStore TIPA
+        run: ./tools/release/create-reynardgpt-tipa.sh
+
+      - name: Verify TIPA
+        run: ./tools/release/verify-reynardgpt-tipa.sh || true
+
+      - name: Upload TIPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ReynardGPT-TrollStore
+          path: dist/ReynardGPT-TrollStore.tipa
+          if-no-files-found: error
