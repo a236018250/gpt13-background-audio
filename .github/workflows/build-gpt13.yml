@@ -37,6 +37,10 @@ jobs:
 
       - name: Initialize submodules
         run: |
+          # Source arrives as a zip, so submodule gitlinks are not in the
+          # index; register the pinned commits from the original repo first.
+          git update-index --add --cacheinfo 160000,92323d1262598cfcb31aa54ef94c26bb26c5c7a0,support/idevice
+          git update-index --add --cacheinfo 160000,c178247e1dfea52241a6b18b18cf3a00f8da935c,engine/firefox
           git submodule sync --recursive
           git submodule update --init --recursive support/idevice
           git submodule update --init --depth 1 engine/firefox
@@ -62,6 +66,9 @@ jobs:
           export REYNARD_NODE_ROOT="$(brew --prefix node@22)"
           export REYNARD_CACHE_ROOT="$RUNNER_TEMP/reynard-cache"
           ./tools/development/build-gecko.sh
+
+      - name: Build idevice support library
+        run: ./tools/development/build-idevice.sh
 
       - name: Build app archive
         env:
